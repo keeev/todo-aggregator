@@ -66,7 +66,7 @@ export class TodoAggregatorView extends ItemView {
 		for (const [file, items] of groupByFile(visible)) {
 			const section = container.createEl('details', { cls: 'todo-aggregator-file' });
 			section.setAttr('open', '');
-			section.createEl('summary', { text: file.path });
+			section.createEl('summary', { text: file.path.replace(/\.md$/, '') });
 			const list = section.createDiv({ cls: 'todo-aggregator-items' });
 
 			for (const item of items) {
