@@ -4,8 +4,8 @@
 	"version": "1.0.0",
 	"minAppVersion": "1.7.2",
 	"description": "Collects every checkbox todo item from your vault into one view, and lets you check items off without leaving it.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"author": "Kevin Niedermayr",
+	"authorUrl": "https://augusteight.at",
+	"fundingUrl": "https://augusteight.at",
 	"isDesktopOnly": false
 }
