@@ -1,8 +1,13 @@
 import { ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { VIEW_TYPE_TODO } from '../constants';
 import { TodoItem, TodoStatus } from '../types';
-import { scanVaultForTodos, setTodoStatusInFile } from '../utils/todo-scanner';
+import { scanVaultForTodos, setTodoStatusInFile, setTodoTextInFile } from '../utils/todo-scanner';
 import type TodoAggregatorPlugin from '../main';
+
+const STATUS_LABEL: Partial<Record<TodoStatus, string>> = {
+	dismissed: 'Not actionable',
+	deferred: 'Deferred',
+};
 
 function groupByFile(items: TodoItem[]): Map<TFile, TodoItem[]> {
 	const map = new Map<TFile, TodoItem[]>();
@@ -50,12 +55,8 @@ export class TodoAggregatorView extends ItemView {
 		container.empty();
 		container.addClass('todo-aggregator-view');
 
-		const { showCompleted, showTriaged } = this.plugin.settings;
-		const visible = this.todos.filter((item) => {
-			if (item.status === 'done') return showCompleted;
-			if (item.status === 'dismissed' || item.status === 'deferred') return showTriaged;
-			return true;
-		});
+		const { showCompleted } = this.plugin.settings;
+		const visible = this.todos.filter((item) => item.status !== 'done' || showCompleted);
 
 		if (visible.length === 0) {
 			container.createEl('p', { text: 'No todos found.', cls: 'todo-aggregator-empty' });
@@ -85,15 +86,44 @@ export class TodoAggregatorView extends ItemView {
 			void this.handleCheckboxToggle(item, checkbox, newStatus);
 		});
 
-		const label = row.createSpan({ text: item.text, cls: 'todo-aggregator-text' });
-		label.addEventListener('click', () => void this.openTodoSource(item));
+		const label = STATUS_LABEL[item.status];
+		if (label) {
+			row.createSpan({ text: label, cls: 'todo-aggregator-badge' });
+		}
+
+		const textInput = row.createEl('input', {
+			type: 'text',
+			cls: 'todo-aggregator-text',
+			value: item.text,
+		});
+		textInput.addEventListener('click', (evt) => evt.stopPropagation());
+		textInput.addEventListener('keydown', (evt) => {
+			if (evt.key === 'Enter') {
+				evt.preventDefault();
+				textInput.blur();
+			} else if (evt.key === 'Escape') {
+				evt.preventDefault();
+				textInput.value = item.text;
+				textInput.blur();
+			}
+		});
+		textInput.addEventListener('blur', () => void this.handleTextCommit(item, textInput));
 
 		const actions = row.createDiv({ cls: 'todo-aggregator-actions' });
+		this.createActionButton(actions, 'arrow-up-right', 'Open in file', () =>
+			this.openTodoSource(item),
+		);
 		if (item.status === 'dismissed' || item.status === 'deferred') {
-			this.createActionButton(actions, 'undo-2', 'Restore to open', item, 'open');
+			this.createActionButton(actions, 'undo-2', 'Restore to open', () =>
+				this.applyStatus(item, 'open'),
+			);
 		} else {
-			this.createActionButton(actions, 'ban', 'Not actionable', item, 'dismissed');
-			this.createActionButton(actions, 'clock-4', 'Defer', item, 'deferred');
+			this.createActionButton(actions, 'ban', 'Not actionable', () =>
+				this.applyStatus(item, 'dismissed'),
+			);
+			this.createActionButton(actions, 'clock-4', 'Defer', () =>
+				this.applyStatus(item, 'deferred'),
+			);
 		}
 	}
 
@@ -101,15 +131,14 @@ export class TodoAggregatorView extends ItemView {
 		container: HTMLElement,
 		icon: string,
 		tooltip: string,
-		item: TodoItem,
-		targetStatus: TodoStatus,
+		onClick: () => void | Promise<void>,
 	): void {
 		const button = container.createEl('button', { cls: 'clickable-icon todo-aggregator-action' });
 		setIcon(button, icon);
 		setTooltip(button, tooltip);
 		button.addEventListener('click', (evt) => {
 			evt.stopPropagation();
-			void this.applyStatus(item, targetStatus);
+			void onClick();
 		});
 	}
 
@@ -126,6 +155,22 @@ export class TodoAggregatorView extends ItemView {
 			checkbox.checked = previousStatus === 'done';
 			item.status = previousStatus;
 			console.error('Todo Aggregator: failed to write checkbox change', e);
+		}
+	}
+
+	private async handleTextCommit(item: TodoItem, input: HTMLInputElement): Promise<void> {
+		const newText = input.value.trim();
+		if (newText === item.text) return;
+		if (newText.length === 0) {
+			input.value = item.text;
+			return;
+		}
+		try {
+			await setTodoTextInFile(this.app, item.file, item.line, newText);
+			item.text = newText;
+		} catch (e) {
+			input.value = item.text;
+			console.error('Todo Aggregator: failed to save todo text', e);
 		}
 	}
 

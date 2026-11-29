@@ -12,8 +12,22 @@
 }
 
 .todo-aggregator-text {
-	cursor: pointer;
 	flex: 1;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	padding: 2px 4px;
+	border-radius: 4px;
+}
+
+.todo-aggregator-text:hover {
+	background: var(--background-modifier-hover);
+}
+
+.todo-aggregator-text:focus {
+	background: var(--background-modifier-form-field);
+	outline: 1px solid var(--interactive-accent);
 }
 
 .todo-aggregator-item.is-dismissed .todo-aggregator-text {
@@ -23,6 +37,15 @@
 
 .todo-aggregator-item.is-deferred .todo-aggregator-text {
 	color: var(--text-muted);
+}
+
+.todo-aggregator-badge {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	background: var(--background-modifier-border);
+	border-radius: 4px;
+	padding: 0 6px;
+	white-space: nowrap;
 }
 
 .todo-aggregator-actions {

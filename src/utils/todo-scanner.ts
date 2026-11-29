@@ -3,6 +3,7 @@ import { STATUS_CHAR, TodoItem, TodoStatus, statusFromChar } from '../types';
 
 const TODO_TEXT_PATTERN = /^\s*[-*+]\s*\[.\]\s*(.*)$/;
 const TODO_CHECKBOX_PATTERN = /^(\s*[-*+]\s*\[)(.)(\])/;
+const TODO_PREFIX_PATTERN = /^(\s*[-*+]\s*\[.\]\s*)(.*)$/;
 
 export function isPathExcluded(path: string, excludedFolders: string[]): boolean {
 	return excludedFolders.some(
@@ -61,6 +62,24 @@ export async function setTodoStatusInFile(
 		lines[line] = target.replace(
 			TODO_CHECKBOX_PATTERN,
 			(_whole, pre: string, _status: string, post: string) => `${pre}${statusChar}${post}`,
+		);
+		return lines.join('\n');
+	});
+}
+
+export async function setTodoTextInFile(
+	app: App,
+	file: TFile,
+	line: number,
+	newText: string,
+): Promise<void> {
+	await app.vault.process(file, (data) => {
+		const lines = data.split('\n');
+		const target = lines[line];
+		if (target === undefined) return data;
+		lines[line] = target.replace(
+			TODO_PREFIX_PATTERN,
+			(_whole, prefix: string) => `${prefix}${newText}`,
 		);
 		return lines.join('\n');
 	});
