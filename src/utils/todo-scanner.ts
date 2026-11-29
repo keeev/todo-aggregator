@@ -1,5 +1,5 @@
 import { App, TFile } from 'obsidian';
-import { TodoItem } from '../types';
+import { STATUS_CHAR, TodoItem, TodoStatus, statusFromChar } from '../types';
 
 const TODO_TEXT_PATTERN = /^\s*[-*+]\s*\[.\]\s*(.*)$/;
 const TODO_CHECKBOX_PATTERN = /^(\s*[-*+]\s*\[)(.)(\])/;
@@ -27,12 +27,10 @@ export async function scanFileForTodos(app: App, file: TFile): Promise<TodoItem[
 	return taskItems.map((item) => {
 		const lineNo = item.position.start.line;
 		const lineText = lines[lineNo] ?? '';
-		const statusChar = item.task as string;
 		return {
 			file,
 			line: lineNo,
-			statusChar,
-			checked: statusChar !== ' ',
+			status: statusFromChar(item.task as string),
 			text: extractTodoText(lineText),
 		};
 	});
@@ -49,20 +47,20 @@ export async function scanVaultForTodos(
 	return results.flat();
 }
 
-export async function toggleTodoInFile(
+export async function setTodoStatusInFile(
 	app: App,
 	file: TFile,
 	line: number,
-	newChecked: boolean,
+	status: TodoStatus,
 ): Promise<void> {
+	const statusChar = STATUS_CHAR[status];
 	await app.vault.process(file, (data) => {
 		const lines = data.split('\n');
 		const target = lines[line];
 		if (target === undefined) return data;
 		lines[line] = target.replace(
 			TODO_CHECKBOX_PATTERN,
-			(_whole, pre: string, _status: string, post: string) =>
-				`${pre}${newChecked ? 'x' : ' '}${post}`,
+			(_whole, pre: string, _status: string, post: string) => `${pre}${statusChar}${post}`,
 		);
 		return lines.join('\n');
 	});

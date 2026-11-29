@@ -1,11 +1,31 @@
 import { TFile } from 'obsidian';
 
+export type TodoStatus = 'open' | 'done' | 'dismissed' | 'deferred';
+
+export const STATUS_CHAR: Record<TodoStatus, string> = {
+	open: ' ',
+	done: 'x',
+	dismissed: '-',
+	deferred: '>',
+};
+
+export function statusFromChar(statusChar: string): TodoStatus {
+	switch (statusChar) {
+		case ' ':
+			return 'open';
+		case '-':
+			return 'dismissed';
+		case '>':
+			return 'deferred';
+		default:
+			return 'done';
+	}
+}
+
 export interface TodoItem {
 	file: TFile;
 	/** 0-indexed line number within the file */
 	line: number;
-	/** Status character inside the checkbox, e.g. ' ' for open, 'x' for done */
-	statusChar: string;
-	checked: boolean;
+	status: TodoStatus;
 	text: string;
 }

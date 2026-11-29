@@ -3,11 +3,13 @@ import TodoAggregatorPlugin from './main';
 
 export interface TodoAggregatorSettings {
 	showCompleted: boolean;
+	showTriaged: boolean;
 	excludedFolders: string[];
 }
 
 export const DEFAULT_SETTINGS: TodoAggregatorSettings = {
 	showCompleted: true,
+	showTriaged: false,
 	excludedFolders: [],
 };
 
@@ -30,6 +32,17 @@ export class TodoAggregatorSettingTab extends PluginSettingTab {
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showCompleted).onChange(async (value) => {
 					this.plugin.settings.showCompleted = value;
+					await this.plugin.saveSettings();
+					this.plugin.refreshTodoView();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName('Show triaged items')
+			.setDesc('Include items marked "not actionable" or "deferred" in the aggregated list.')
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showTriaged).onChange(async (value) => {
+					this.plugin.settings.showTriaged = value;
 					await this.plugin.saveSettings();
 					this.plugin.refreshTodoView();
 				}),

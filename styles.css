@@ -6,13 +6,37 @@
 
 .todo-aggregator-item {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 6px;
 	padding: 2px 0 2px 1em;
 }
 
 .todo-aggregator-text {
 	cursor: pointer;
+	flex: 1;
+}
+
+.todo-aggregator-item.is-dismissed .todo-aggregator-text {
+	color: var(--text-faint);
+	text-decoration: line-through;
+}
+
+.todo-aggregator-item.is-deferred .todo-aggregator-text {
+	color: var(--text-muted);
+}
+
+.todo-aggregator-actions {
+	display: flex;
+	gap: 2px;
+	opacity: 0;
+}
+
+.todo-aggregator-item:hover .todo-aggregator-actions {
+	opacity: 1;
+}
+
+.todo-aggregator-action {
+	padding: 2px;
 }
 
 .todo-aggregator-empty {

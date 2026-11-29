@@ -1,7 +1,7 @@
-import { ItemView, TFile, WorkspaceLeaf } from 'obsidian';
+import { ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { VIEW_TYPE_TODO } from '../constants';
-import { TodoItem } from '../types';
-import { scanVaultForTodos, toggleTodoInFile } from '../utils/todo-scanner';
+import { TodoItem, TodoStatus } from '../types';
+import { scanVaultForTodos, setTodoStatusInFile } from '../utils/todo-scanner';
 import type TodoAggregatorPlugin from '../main';
 
 function groupByFile(items: TodoItem[]): Map<TFile, TodoItem[]> {
@@ -50,9 +50,12 @@ export class TodoAggregatorView extends ItemView {
 		container.empty();
 		container.addClass('todo-aggregator-view');
 
-		const visible = this.plugin.settings.showCompleted
-			? this.todos
-			: this.todos.filter((item) => !item.checked);
+		const { showCompleted, showTriaged } = this.plugin.settings;
+		const visible = this.todos.filter((item) => {
+			if (item.status === 'done') return showCompleted;
+			if (item.status === 'dismissed' || item.status === 'deferred') return showTriaged;
+			return true;
+		});
 
 		if (visible.length === 0) {
 			container.createEl('p', { text: 'No todos found.', cls: 'todo-aggregator-empty' });
@@ -72,34 +75,67 @@ export class TodoAggregatorView extends ItemView {
 	}
 
 	private renderItem(container: HTMLElement, item: TodoItem): void {
-		const row = container.createDiv({ cls: 'todo-aggregator-item' });
+		const row = container.createDiv({ cls: `todo-aggregator-item is-${item.status}` });
 
 		const checkbox = row.createEl('input', { type: 'checkbox' });
-		checkbox.checked = item.checked;
+		checkbox.checked = item.status === 'done';
 		checkbox.addEventListener('click', (evt) => {
 			evt.stopPropagation();
-			const newChecked = checkbox.checked;
-			void this.handleToggle(item, checkbox, newChecked);
+			const newStatus: TodoStatus = checkbox.checked ? 'done' : 'open';
+			void this.handleCheckboxToggle(item, checkbox, newStatus);
 		});
 
 		const label = row.createSpan({ text: item.text, cls: 'todo-aggregator-text' });
 		label.addEventListener('click', () => void this.openTodoSource(item));
+
+		const actions = row.createDiv({ cls: 'todo-aggregator-actions' });
+		if (item.status === 'dismissed' || item.status === 'deferred') {
+			this.createActionButton(actions, 'undo-2', 'Restore to open', item, 'open');
+		} else {
+			this.createActionButton(actions, 'ban', 'Not actionable', item, 'dismissed');
+			this.createActionButton(actions, 'clock-4', 'Defer', item, 'deferred');
+		}
 	}
 
-	private async handleToggle(
+	private createActionButton(
+		container: HTMLElement,
+		icon: string,
+		tooltip: string,
+		item: TodoItem,
+		targetStatus: TodoStatus,
+	): void {
+		const button = container.createEl('button', { cls: 'clickable-icon todo-aggregator-action' });
+		setIcon(button, icon);
+		setTooltip(button, tooltip);
+		button.addEventListener('click', (evt) => {
+			evt.stopPropagation();
+			void this.applyStatus(item, targetStatus);
+		});
+	}
+
+	private async handleCheckboxToggle(
 		item: TodoItem,
 		checkbox: HTMLInputElement,
-		newChecked: boolean,
+		newStatus: TodoStatus,
 	): Promise<void> {
-		item.checked = newChecked;
-		item.statusChar = newChecked ? 'x' : ' ';
+		const previousStatus = item.status;
+		item.status = newStatus;
 		try {
-			await toggleTodoInFile(this.app, item.file, item.line, newChecked);
+			await setTodoStatusInFile(this.app, item.file, item.line, newStatus);
 		} catch (e) {
-			checkbox.checked = !newChecked;
-			item.checked = !newChecked;
-			item.statusChar = item.checked ? 'x' : ' ';
+			checkbox.checked = previousStatus === 'done';
+			item.status = previousStatus;
 			console.error('Todo Aggregator: failed to write checkbox change', e);
+		}
+	}
+
+	private async applyStatus(item: TodoItem, newStatus: TodoStatus): Promise<void> {
+		try {
+			await setTodoStatusInFile(this.app, item.file, item.line, newStatus);
+			item.status = newStatus;
+			this.render();
+		} catch (e) {
+			console.error('Todo Aggregator: failed to update status', e);
 		}
 	}
 
