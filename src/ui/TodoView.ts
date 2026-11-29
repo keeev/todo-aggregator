@@ -1,8 +1,16 @@
 import { ItemView, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { VIEW_TYPE_TODO } from '../constants';
 import { TodoItem, TodoStatus } from '../types';
-import { scanVaultForTodos, setTodoStatusInFile, setTodoTextInFile } from '../utils/todo-scanner';
+import { compareDueDate, todayISO } from '../utils/date-utils';
+import {
+	scanVaultForTodos,
+	setTodoDueDateInFile,
+	setTodoStatusInFile,
+	setTodoTextInFile,
+} from '../utils/todo-scanner';
 import type TodoAggregatorPlugin from '../main';
+
+type ViewMode = 'all' | 'today';
 
 const STATUS_LABEL: Partial<Record<TodoStatus, string>> = {
 	dismissed: 'Not actionable',
@@ -22,6 +30,7 @@ function groupByFile(items: TodoItem[]): Map<TFile, TodoItem[]> {
 export class TodoAggregatorView extends ItemView {
 	private plugin: TodoAggregatorPlugin;
 	private todos: TodoItem[] = [];
+	private mode: ViewMode = 'all';
 
 	constructor(leaf: WorkspaceLeaf, plugin: TodoAggregatorPlugin) {
 		super(leaf);
@@ -55,27 +64,81 @@ export class TodoAggregatorView extends ItemView {
 		container.empty();
 		container.addClass('todo-aggregator-view');
 
+		this.renderModeSwitch(container);
+
 		const { showCompleted } = this.plugin.settings;
 		const visible = this.todos.filter((item) => item.status !== 'done' || showCompleted);
 
-		if (visible.length === 0) {
+		if (this.mode === 'today') {
+			this.renderTodayList(container, visible);
+		} else {
+			this.renderAllList(container, visible);
+		}
+	}
+
+	private renderModeSwitch(container: HTMLElement): void {
+		const switcher = container.createDiv({ cls: 'todo-aggregator-switch' });
+		(['all', 'today'] as ViewMode[]).forEach((mode) => {
+			const button = switcher.createEl('button', {
+				text: mode === 'all' ? 'All' : 'Today',
+				cls: `todo-aggregator-switch-btn${mode === this.mode ? ' is-active' : ''}`,
+			});
+			button.addEventListener('click', () => {
+				if (this.mode === mode) return;
+				this.mode = mode;
+				this.render();
+			});
+		});
+	}
+
+	private renderAllList(container: HTMLElement, items: TodoItem[]): void {
+		if (items.length === 0) {
 			container.createEl('p', { text: 'No todos found.', cls: 'todo-aggregator-empty' });
 			return;
 		}
 
-		for (const [file, items] of groupByFile(visible)) {
+		for (const [file, fileItems] of groupByFile(items)) {
 			const section = container.createEl('details', { cls: 'todo-aggregator-file' });
 			section.setAttr('open', '');
 			section.createEl('summary', { text: file.path.replace(/\.md$/, '') });
 			const list = section.createDiv({ cls: 'todo-aggregator-items' });
 
-			for (const item of items) {
+			for (const item of fileItems) {
 				this.renderItem(list, item);
 			}
 		}
 	}
 
-	private renderItem(container: HTMLElement, item: TodoItem): void {
+	private renderTodayList(container: HTMLElement, items: TodoItem[]): void {
+		const today = todayISO();
+		const dueItems = items
+			.filter(
+				(item) =>
+					item.status === 'open' &&
+					item.dueDate !== undefined &&
+					compareDueDate(item.dueDate, today) !== 'future',
+			)
+			.sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
+
+		if (dueItems.length === 0) {
+			container.createEl('p', {
+				text: 'Nothing due today or overdue.',
+				cls: 'todo-aggregator-empty',
+			});
+			return;
+		}
+
+		const list = container.createDiv({ cls: 'todo-aggregator-items todo-aggregator-today' });
+		for (const item of dueItems) {
+			this.renderItem(list, item, { showFilePath: true });
+		}
+	}
+
+	private renderItem(
+		container: HTMLElement,
+		item: TodoItem,
+		opts: { showFilePath?: boolean } = {},
+	): void {
 		const row = container.createDiv({ cls: `todo-aggregator-item is-${item.status}` });
 
 		const checkbox = row.createEl('input', { type: 'checkbox' });
@@ -109,10 +172,21 @@ export class TodoAggregatorView extends ItemView {
 		});
 		textInput.addEventListener('blur', () => void this.handleTextCommit(item, textInput));
 
+		if (opts.showFilePath) {
+			row.createSpan({ text: item.file.path.replace(/\.md$/, ''), cls: 'todo-aggregator-filepath' });
+		}
+
+		this.renderDueDate(row, item);
+
 		const actions = row.createDiv({ cls: 'todo-aggregator-actions' });
 		this.createActionButton(actions, 'arrow-up-right', 'Open in file', () =>
 			this.openTodoSource(item),
 		);
+		if (!item.dueDate) {
+			this.createActionButton(actions, 'calendar-check', 'Set due today', () =>
+				this.applyDueDate(item, todayISO()),
+			);
+		}
 		if (item.status === 'dismissed' || item.status === 'deferred') {
 			this.createActionButton(actions, 'undo-2', 'Restore to open', () =>
 				this.applyStatus(item, 'open'),
@@ -125,6 +199,49 @@ export class TodoAggregatorView extends ItemView {
 				this.applyStatus(item, 'deferred'),
 			);
 		}
+	}
+
+	private renderDueDate(row: HTMLElement, item: TodoItem): void {
+		const holder = row.createDiv({ cls: 'todo-aggregator-due' });
+
+		if (!item.dueDate) {
+			const addButton = holder.createEl('button', {
+				cls: 'clickable-icon todo-aggregator-action',
+			});
+			setIcon(addButton, 'calendar-plus');
+			setTooltip(addButton, 'Add due date');
+			addButton.addEventListener('click', (evt) => {
+				evt.stopPropagation();
+				this.openDueDateEditor(holder, item);
+			});
+			return;
+		}
+
+		const state = compareDueDate(item.dueDate, todayISO());
+		const chip = holder.createSpan({
+			text: state === 'today' ? 'Today' : state === 'overdue' ? 'Overdue' : item.dueDate,
+			cls: `todo-aggregator-chip is-${state}`,
+		});
+		chip.addEventListener('click', (evt) => {
+			evt.stopPropagation();
+			this.openDueDateEditor(holder, item);
+		});
+	}
+
+	private openDueDateEditor(holder: HTMLElement, item: TodoItem): void {
+		holder.empty();
+		const input = holder.createEl('input', { type: 'date', cls: 'todo-aggregator-date-input' });
+		input.value = item.dueDate ?? '';
+		let committed = false;
+		input.addEventListener('click', (evt) => evt.stopPropagation());
+		input.addEventListener('change', () => {
+			committed = true;
+			void this.applyDueDate(item, input.value || null);
+		});
+		input.addEventListener('blur', () => {
+			if (!committed) this.render();
+		});
+		input.focus();
 	}
 
 	private createActionButton(
@@ -181,6 +298,16 @@ export class TodoAggregatorView extends ItemView {
 			this.render();
 		} catch (e) {
 			console.error('Todo Aggregator: failed to update status', e);
+		}
+	}
+
+	private async applyDueDate(item: TodoItem, date: string | null): Promise<void> {
+		try {
+			await setTodoDueDateInFile(this.app, item.file, item.line, date);
+			item.dueDate = date ?? undefined;
+			this.render();
+		} catch (e) {
+			console.error('Todo Aggregator: failed to update due date', e);
 		}
 	}
 

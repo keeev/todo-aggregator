@@ -3,6 +3,41 @@
 	font-size: var(--font-ui-small);
 }
 
+.todo-aggregator-switch {
+	display: flex;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+	padding-bottom: var(--size-4-2);
+}
+
+.todo-aggregator-switch-btn {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-medium, 500);
+	padding: var(--size-4-1) var(--size-4-2);
+	border-radius: var(--radius-s);
+	cursor: pointer;
+}
+
+.todo-aggregator-switch-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.todo-aggregator-switch-btn.is-active {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.todo-aggregator-switch-btn.is-active:hover {
+	background: var(--interactive-accent-hover);
+	color: var(--text-on-accent);
+}
+
 .todo-aggregator-file {
 	margin-bottom: var(--size-4-1);
 }
@@ -96,6 +131,58 @@
 
 .todo-aggregator-item.is-deferred .todo-aggregator-text {
 	color: var(--text-muted);
+}
+
+.todo-aggregator-today .todo-aggregator-item {
+	padding-left: var(--size-4-1);
+}
+
+.todo-aggregator-filepath {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 8em;
+	flex-shrink: 0;
+}
+
+.todo-aggregator-due {
+	display: flex;
+	flex-shrink: 0;
+}
+
+.todo-aggregator-chip {
+	font-size: var(--font-ui-smaller);
+	border-radius: var(--radius-s);
+	padding: 0 var(--size-4-1);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.todo-aggregator-chip.is-overdue {
+	color: var(--text-on-accent);
+	background: var(--text-error);
+}
+
+.todo-aggregator-chip.is-today {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+.todo-aggregator-chip.is-future {
+	color: var(--text-muted);
+	background: var(--background-modifier-border);
+}
+
+.todo-aggregator-date-input {
+	font: inherit;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-normal);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--interactive-accent);
+	border-radius: var(--radius-s);
+	padding: 0 var(--size-4-1);
 }
 
 .todo-aggregator-badge {

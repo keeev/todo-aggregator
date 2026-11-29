@@ -28,4 +28,6 @@ export interface TodoItem {
 	line: number;
 	status: TodoStatus;
 	text: string;
+	/** ISO date (YYYY-MM-DD), parsed from a trailing Tasks-plugin-style 📅 marker */
+	dueDate?: string;
 }
