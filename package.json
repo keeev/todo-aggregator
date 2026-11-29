@@ -1,7 +1,7 @@
 {
-	"name": "obsidian-sample-plugin",
+	"name": "obsidian-todo-aggregator",
 	"version": "1.0.0",
-	"description": "This is a sample plugin for Obsidian (https://obsidian.md)",
+	"description": "Collects every checkbox todo item from your vault into one view, and lets you check items off without leaving it.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {

@@ -1,0 +1,69 @@
+import { App, TFile } from 'obsidian';
+import { TodoItem } from '../types';
+
+const TODO_TEXT_PATTERN = /^\s*[-*+]\s*\[.\]\s*(.*)$/;
+const TODO_CHECKBOX_PATTERN = /^(\s*[-*+]\s*\[)(.)(\])/;
+
+export function isPathExcluded(path: string, excludedFolders: string[]): boolean {
+	return excludedFolders.some(
+		(folder) => path === folder || path.startsWith(`${folder}/`),
+	);
+}
+
+function extractTodoText(lineText: string): string {
+	const match = lineText.match(TODO_TEXT_PATTERN);
+	return match?.[1] ?? lineText.trim();
+}
+
+export async function scanFileForTodos(app: App, file: TFile): Promise<TodoItem[]> {
+	const listItems = app.metadataCache.getFileCache(file)?.listItems;
+	if (!listItems || listItems.length === 0) return [];
+
+	const taskItems = listItems.filter((item) => item.task !== undefined);
+	if (taskItems.length === 0) return [];
+
+	const lines = (await app.vault.cachedRead(file)).split('\n');
+
+	return taskItems.map((item) => {
+		const lineNo = item.position.start.line;
+		const lineText = lines[lineNo] ?? '';
+		const statusChar = item.task as string;
+		return {
+			file,
+			line: lineNo,
+			statusChar,
+			checked: statusChar !== ' ',
+			text: extractTodoText(lineText),
+		};
+	});
+}
+
+export async function scanVaultForTodos(
+	app: App,
+	excludedFolders: string[],
+): Promise<TodoItem[]> {
+	const files = app.vault
+		.getMarkdownFiles()
+		.filter((file) => !isPathExcluded(file.path, excludedFolders));
+	const results = await Promise.all(files.map((file) => scanFileForTodos(app, file)));
+	return results.flat();
+}
+
+export async function toggleTodoInFile(
+	app: App,
+	file: TFile,
+	line: number,
+	newChecked: boolean,
+): Promise<void> {
+	await app.vault.process(file, (data) => {
+		const lines = data.split('\n');
+		const target = lines[line];
+		if (target === undefined) return data;
+		lines[line] = target.replace(
+			TODO_CHECKBOX_PATTERN,
+			(_whole, pre: string, _status: string, post: string) =>
+				`${pre}${newChecked ? 'x' : ' '}${post}`,
+		);
+		return lines.join('\n');
+	});
+}

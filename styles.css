@@ -1,8 +1,21 @@
-/*
+.todo-aggregator-file summary {
+	font-weight: 600;
+	cursor: pointer;
+	padding: 4px 0;
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+.todo-aggregator-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 2px 0 2px 1em;
+}
 
-If your plugin does not need CSS, delete this file.
+.todo-aggregator-text {
+	cursor: pointer;
+}
 
-*/
+.todo-aggregator-empty {
+	color: var(--text-muted);
+	padding: 1em;
+}
