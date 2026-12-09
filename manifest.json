@@ -3,9 +3,8 @@
 	"name": "Todo Aggregator",
 	"version": "1.0.0",
 	"minAppVersion": "1.7.2",
-	"description": "Collects every checkbox todo item from your vault into one view, and lets you check items off without leaving it.",
+	"description": "Collect every checkbox in your vault into one list you can check off, edit and schedule.",
 	"author": "Kevin Niedermayr",
 	"authorUrl": "https://augusteight.at",
-	"fundingUrl": "https://augusteight.at",
 	"isDesktopOnly": false
 }
