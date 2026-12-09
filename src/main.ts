@@ -55,6 +55,15 @@ export default class TodoAggregatorPlugin extends Plugin {
 		}
 	}
 
+	/** Re-render open views from already-scanned todos (no vault rescan). */
+	rerenderTodoViews(): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TODO)) {
+			if (leaf.view instanceof TodoAggregatorView) {
+				leaf.view.render();
+			}
+		}
+	}
+
 	private async activateView(): Promise<void> {
 		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_TODO)[0];
 		if (existing) {

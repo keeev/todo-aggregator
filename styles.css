@@ -212,3 +212,7 @@
 	padding: var(--size-4-4);
 	text-align: center;
 }
+
+.todo-aggregator-completed-toggle {
+	margin-left: auto;
+}

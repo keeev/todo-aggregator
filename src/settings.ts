@@ -26,12 +26,12 @@ export class TodoAggregatorSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Show completed todos')
-			.setDesc('Include checked-off items in the aggregated list.')
+			.setDesc('Include checked-off items in the aggregated list. You can also toggle this from the eye icon in the todo view header.')
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showCompleted).onChange(async (value) => {
 					this.plugin.settings.showCompleted = value;
 					await this.plugin.saveSettings();
-					this.plugin.refreshTodoView();
+					this.plugin.rerenderTodoViews();
 				}),
 			);
 

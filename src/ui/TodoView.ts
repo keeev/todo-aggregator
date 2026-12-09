@@ -54,12 +54,18 @@ export class TodoAggregatorView extends ItemView {
 		await this.refresh();
 	}
 
+	private async toggleShowCompleted(): Promise<void> {
+		this.plugin.settings.showCompleted = !this.plugin.settings.showCompleted;
+		await this.plugin.saveSettings();
+		this.plugin.rerenderTodoViews();
+	}
+
 	async refresh(): Promise<void> {
 		this.todos = await scanVaultForTodos(this.app, this.plugin.settings.excludedFolders);
 		this.render();
 	}
 
-	private render(): void {
+	render(): void {
 		const container = this.contentEl;
 		container.empty();
 		container.addClass('todo-aggregator-view');
@@ -89,6 +95,15 @@ export class TodoAggregatorView extends ItemView {
 				this.render();
 			});
 		});
+
+		const showing = this.plugin.settings.showCompleted;
+		const toggle = switcher.createEl('button', {
+			cls: 'clickable-icon todo-aggregator-completed-toggle',
+		});
+		setIcon(toggle, showing ? 'eye' : 'eye-off');
+		setTooltip(toggle, showing ? 'Hide completed todos' : 'Show completed todos');
+		toggle.setAttr('aria-pressed', String(!showing));
+		toggle.addEventListener('click', () => void this.toggleShowCompleted());
 	}
 
 	private renderAllList(container: HTMLElement, items: TodoItem[]): void {
@@ -268,6 +283,9 @@ export class TodoAggregatorView extends ItemView {
 		item.status = newStatus;
 		try {
 			await setTodoStatusInFile(this.app, item.file, item.line, newStatus);
+			if (newStatus === 'done' && !this.plugin.settings.showCompleted) {
+				this.render();
+			}
 		} catch (e) {
 			checkbox.checked = previousStatus === 'done';
 			item.status = previousStatus;
